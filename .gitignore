@@ -1,0 +1,16 @@
+# Generated output — regenerable, don't bloat the repo
+examples/output/*
+!examples/output/.gitkeep
+
+# Source photos are usually personal/unpublished — keep out of git by default.
+# Remove this line if you want to version-control specific reference photos.
+assets/photos/*
+!assets/photos/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS
+.DS_Store

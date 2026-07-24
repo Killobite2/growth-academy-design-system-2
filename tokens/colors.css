@@ -1,0 +1,16 @@
+/* The Growth Academy — Design Tokens (Colors)
+   Use these custom properties in any HTML/CSS-based template. */
+
+:root {
+  /* Brand core */
+  --ga-coral: #d8442d;        /* deep coral — quote posters, print-safe */
+  --ga-coral-bright: #ff5a5a; /* bright coral — logo "Growth", digital/thumbnail use */
+  --ga-olive: #52532b;        /* logo script + "ACADEMY." wordmark */
+  --ga-black: #1c1916;        /* near-black for body/headline text */
+  --ga-cream: #f7f5ef;        /* palette background / paper base */
+  --ga-white: #ffffff;
+
+  /* Supporting neutrals (derived, for overlays/scrims) */
+  --ga-scrim-dark: rgba(10, 9, 8, 0.82);
+  --ga-plate-light: rgba(247, 245, 239, 0.92);
+}

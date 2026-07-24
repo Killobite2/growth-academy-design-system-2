@@ -1,0 +1,10 @@
+{
+  "coral": "#D8442D",
+  "coral_bright": "#FF5A5A",
+  "olive": "#52532B",
+  "black": "#1C1916",
+  "cream": "#F7F5EF",
+  "white": "#FFFFFF",
+  "scrim_dark": [10, 9, 8],
+  "plate_light": [247, 245, 239]
+}
