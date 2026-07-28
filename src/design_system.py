@@ -128,6 +128,42 @@ def draw_stacked_lines(draw, xy, lines, font_obj, line_gap=6):
     return y
 
 
+def draw_mixed_line(draw, xy, runs, font_obj, line_gap=6):
+    """runs: list of (text, color) drawn left-to-right on ONE line. Returns bottom y."""
+    x, y = xy
+    bottom = y
+    for text, color in runs:
+        draw.text((x, y), text, font=font_obj, fill=color)
+        bbox = draw.textbbox((x, y), text, font=font_obj)
+        x = bbox[2]
+        bottom = max(bottom, bbox[3])
+    return bottom + line_gap
+
+
+def draw_mixed_lines(draw, xy, lines, font_obj, line_gap=6):
+    """lines: list of run-lists (see draw_mixed_line). Draws top-to-bottom, returns final y."""
+    x, y = xy
+    for runs in lines:
+        y = draw_mixed_line(draw, (x, y), runs, font_obj, line_gap=line_gap)
+    return y
+
+
+def circle_crop(photo_path, diameter, focus=(0.5, 0.35)):
+    """Crop `photo_path` to a centered circle of `diameter`, focused near (focus_x, focus_y)."""
+    src = Image.open(photo_path).convert("RGB")
+    sw, sh = src.size
+    side = min(sw, sh)
+    cx, cy = focus[0] * sw, focus[1] * sh
+    left = max(0, min(int(cx - side / 2), sw - side))
+    top = max(0, min(int(cy - side / 2), sh - side))
+    square = src.crop((left, top, left + side, top + side)).resize((diameter, diameter), Image.LANCZOS)
+    mask = Image.new("L", (diameter, diameter), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, diameter, diameter], fill=255)
+    out = Image.new("RGBA", (diameter, diameter), (0, 0, 0, 0))
+    out.paste(square, (0, 0), mask)
+    return out
+
+
 def strike_word(draw, xy, text, font_obj, text_color, strike_color, strike_width=8, pad=6):
     """Draws a word with a horizontal strike-through line (the 'myth correction' gimmick)."""
     x, y = xy
