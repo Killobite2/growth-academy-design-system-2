@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ slug }} — Samples{% endblock %}
+{% block content %}
+  <h1>{{ slug }} — Samples</h1>
+  <p class="hint">
+    Drop in past ads, screenshots, or example creatives as style references, with a note
+    on why each one matters. This just stores the raw material — to actually turn it into
+    updated brand learnings, ask Claude Code to "update learnings for {{ slug }}" and it'll
+    read what's here and edit <code>LEARNINGS.md</code>.
+  </p>
+
+  <div id="dropzone" class="dropzone">
+    <p>Drag files here, or click to choose</p>
+    <input type="file" id="file-input" multiple hidden>
+  </div>
+  <label>Note for the next upload(s)
+    <input type="text" id="note-input" placeholder="Why this sample matters">
+  </label>
+
+  <div class="sample-gallery">
+    {% for s in samples %}
+      <div class="sample-item">
+        <img src="{{ url_for('clients.client_file', slug=slug, relpath='assets/samples/' + s.file) }}" alt="{{ s.file }}">
+        <div class="sample-note">{{ s.note or "(no note)" }}</div>
+        <div class="sample-meta">{{ s.uploaded_at }}</div>
+      </div>
+    {% else %}
+      <p>No samples dropped in yet.</p>
+    {% endfor %}
+  </div>
+
+  <script>
+    window.SAMPLE_UPLOAD_URL = {{ url_for('samples.upload_sample', slug=slug)|tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/dropzone.js') }}"></script>
+{% endblock %}

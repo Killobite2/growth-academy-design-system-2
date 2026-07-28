@@ -1,27 +1,45 @@
-# The Growth Academy — Design System
+# Client Design System Generator
 
-A code-based design system for Chris Lapa / The Growth Academy's social content:
-brand tokens (colors, fonts, logo) + reusable templates for the content formats
-already in rotation, runnable from the command line, Claude Code, or any Python
-environment.
+A code-based design system that stores and evolves a design system **per
+client**, so on-brand advertisement creatives (posters, thumbnails, quote
+cards, and more) can be generated faster and more consistently. No AI image
+generation — templates composite each client's real logo, fonts, and colors
+onto pre-built Pillow layouts, so output is pixel-consistent and always
+reuses the actual uploaded assets.
+
+Runnable from a local web UI, the command line, or Claude Code.
 
 ## Structure
 
 ```
-tokens/           Brand colors (CSS + JSON) and typography rules
-assets/
-  fonts/          Anton (headlines) + Poppins family (body/UI), bundled so
-                  designs render identically anywhere this repo is cloned
-  logo/           The real transparent-PNG logo — always use this file,
-                  never recreate the logo with type
-  photos/         Drop source photos here (not tracked by git — see .gitignore)
-src/
-  design_system.py   Core primitives: paper texture, photo scrim, glitch
-                      effect, logo compositing, text layout helpers
-  templates.py       One function per content format (see below)
-  generate.py        CLI — generate designs without writing Python
-examples/output/  Sample renders (git-ignored except a few reference shots)
+clients/<slug>/
+  tokens/
+    colors.json       Brand color palette
+    typography.md      Free-text sizing/role notes
+  assets/
+    logo/               Uploaded logo file(s) + primary.txt (which one is active)
+    fonts/              Uploaded font files + manifest.json (role -> file, or name+fallback)
+    photos/             Real content photos fed into templates (git-ignored)
+    samples/            Dropped reference creatives + manifest.json (notes, for the learning loop)
+  outputs/               Generated renders (git-ignored)
+  guidelines.md          Brand voice/tone, free-text rules, reference ideas
+  LEARNINGS.md            Accumulated notes on this client's brand (see "Learning loop" below)
+
+design_system/            Client-agnostic core
+  brand.py                 Brand class — loads a client's colors/fonts/logo
+  render.py                 Pure rendering helpers (paper texture, scrim, glitch, text layout)
+  default_fonts/            Fallback font set used when a client hasn't uploaded fonts
+
+templates/                 Client-agnostic template functions — one file per template
+  registry.py               @template decorator + Param/TemplateSpec — drives the CLI
+                             and the web app's forms automatically
+
+app/                        Flask web UI (python run.py)
+generate.py                 CLI (python generate.py --client <slug> <template> ...)
 ```
+
+Every template function takes a `Brand` instance as its first argument and
+pulls colors/fonts/logo from it — the same layout code renders any client.
 
 ## Setup
 
@@ -29,68 +47,109 @@ examples/output/  Sample renders (git-ignored except a few reference shots)
 pip install -r requirements.txt
 ```
 
-## Templates currently available
+## Running the web app
 
-| Template | Function | What it's for |
-|---|---|---|
-| Myth-bust quote poster | `myth_bust_poster()` | Vintage-quote-poster-style myth-busting series (strikethrough correction gimmick) |
-| Podcast-style thumbnail | `podcast_thumbnail()` | Talking-head video thumbnails, bold headline + tag pill + logo |
-| Quote card | `quote_card()` | Tweet-style card over event/BTS photos |
-
-Each is documented with a usage example at the top of `src/templates.py`.
-
-## Usage
-
-### From the command line
 ```bash
-cd src
-python generate.py myth-bust \
-  --photo ../assets/photos/chris_solo.jpg \
-  --setup "YOUR WEBSITE" "IS A" \
-  --struck BROCHURE \
-  --correction "SALES" "TOOL" \
-  --attribution "Chris Lapa, NDIS Marketing Consultant" \
-  --out ../examples/output/myth_bust_new.jpg
+python run.py
 ```
 
-Run `python generate.py --help` and `python generate.py <template> --help` for
-every option.
+Then open http://127.0.0.1:5000. From there:
+- **Clients** (`/`) — list existing clients, create a new one.
+- **Brand setup** (`/clients/<slug>/brand`) — colors, logo upload (with a
+  "set primary" toggle if you upload more than one version), fonts (upload a
+  file per role, or type a name + fallback if you don't have a file yet —
+  see "Fonts without a file" below), guidelines free text. `LEARNINGS.md` is
+  shown read-only here; see "Learning loop" below for how it actually gets
+  updated.
+- **Samples** (`/clients/<slug>/samples`) — drag-and-drop past ads,
+  screenshots, or reference creatives, each with a short note on why it
+  matters. This just stores the drop — it doesn't call any AI.
+- **Generate** (`/clients/<slug>/generate`) — pick a template, fill in the
+  form (built automatically from the template's declared parameters), get a
+  preview and a download link.
 
-### From Claude Code
-Point Claude Code at this repo and ask it to generate a design — it can read
-`src/templates.py` for the available functions/parameters, or call
-`src/generate.py` directly as a CLI. Because the brand tokens, fonts, and logo
-are all bundled in the repo, output stays on-brand without needing to re-paste
-brand context into a fresh chat.
+## Usage from the command line
+
+```bash
+python generate.py --client growth-academy myth-bust \
+  --photo-path clients/growth-academy/assets/photos/chris_solo.jpg \
+  --setup-lines "YOUR WEBSITE" "IS A" \
+  --struck-word BROCHURE \
+  --correction-lines "SALES" "TOOL" \
+  --attribution "Chris Lapa, NDIS Marketing Consultant" \
+  --out clients/growth-academy/outputs/myth_bust_new.jpg
+```
+
+Run `python generate.py --help` and `python generate.py <template> --help`
+for every option — flags are generated automatically from each template's
+declared parameters (`--param-name`, underscores become dashes).
 
 ### As a Python library
-```python
-import sys; sys.path.insert(0, "src")
-import templates as t
 
-t.podcast_thumbnail(
-    photo_path="assets/photos/chris_solo.jpg",
+```python
+from design_system import Brand
+from templates.podcast_thumbnail import podcast_thumbnail
+
+podcast_thumbnail(
+    brand=Brand.load("growth-academy"),
+    photo_path="clients/growth-academy/assets/photos/chris_solo.jpg",
     tag_text="AI FOR NDIS BUSINESS",
-    headline_lines=[("HOW AI FINDS", (255,255,255)), ("CONTENT IDEAS", (255,90,90))],
+    headline_lines=["HOW AI FINDS", "CONTENT IDEAS"],
     subtext="in less than 5 minutes a day",
-    out_path="examples/output/thumb.jpg",
+    out_path="clients/growth-academy/outputs/thumb.jpg",
 )
 ```
 
-## Adding a new template
-1. Add a function to `src/templates.py` using the primitives in `design_system.py`
-   (don't duplicate color/font/logo logic — pull from tokens).
-2. Add a subcommand to `src/generate.py` if it should be CLI-runnable.
-3. Drop a sample render in `examples/output/` and note it here.
-4. Commit — this repo is the single source of truth for brand visuals, so
-   keeping it updated means every future session (chat or Claude Code) works
-   from the same on-brand baseline instead of rebuilding context from scratch.
+### From Claude Code
 
-## Brand rules (see `tokens/typography.md` for full detail)
-- Logo: always use `assets/logo/growth-academy-logo.png` as-is. Never
-  recreate it with type.
-- Anton (all caps) for punch headlines only; Poppins for everything else.
-- Coral marks the one most important word/phrase per design — don't overuse.
-- Photos should stay "raw"/authentic rather than over-polished — this
-  matches both the brand's existing style and 2026 platform trends favoring
-  unpolished, human content over high production value.
+Point Claude Code at this repo and ask it to generate a design for a given
+client — it can read `templates/` for the available functions/parameters, or
+call `generate.py` directly as a CLI. Because each client's tokens, fonts,
+and logo are bundled under `clients/<slug>/`, output stays on-brand without
+re-pasting brand context into a fresh chat.
+
+## Adding a new client
+
+Either use the web UI (`/clients/new`), or scaffold manually:
+```
+clients/<slug>/tokens/colors.json         # starter palette
+clients/<slug>/assets/{logo,fonts,photos,samples}/
+clients/<slug>/guidelines.md
+clients/<slug>/LEARNINGS.md
+```
+A brand-new client with no logo/fonts uploaded yet can still render any
+template that doesn't call `brand.paste_logo()` (e.g. quote cards). Templates
+that do need a logo raise a clear error until one is uploaded.
+
+### Fonts without a file
+Pillow can only rasterize an actual font file — it can't resolve a font by
+name alone. If you record a font as "name + fallback" (no file uploaded),
+`Brand.font()` renders through a bundled default font for that role until a
+real file is uploaded; the typed name is kept as metadata only.
+
+## Adding a new template
+
+1. Create `templates/<name>.py` with a function whose first parameter is
+   `brand`, decorated with `@template(key=..., label=..., params=[...])`
+   (see any existing file in `templates/` for the pattern).
+2. Add one import line for it in `templates/__init__.py`.
+
+That's it — the CLI subcommand and the web app's generation form both appear
+automatically, driven by the `params` you declared.
+
+## Learning loop
+
+Dropping in a new sample or note via the web UI's Samples page only *stores*
+it — the app itself never calls an LLM. To turn accumulated samples/ideas
+into updated brand learnings, work with Claude Code interactively: drop the
+material in, then ask something like "update learnings for growth-academy."
+Claude reads what's in `assets/samples/` (and any new guidelines/ideas) and
+edits that client's `LEARNINGS.md` by hand. Future generations for that
+client should draw on the full `guidelines.md` + `LEARNINGS.md`, not just
+whatever's typed into a single session.
+
+## Brand rules
+
+Each client's rules live in its own `clients/<slug>/guidelines.md` — logo
+usage, typography pairing, color usage, photography style, and reference
+ideas. See `clients/growth-academy/guidelines.md` for an example.

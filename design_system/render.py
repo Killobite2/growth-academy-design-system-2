@@ -1,51 +1,18 @@
 """
-The Growth Academy — Design System core library.
-
-Reusable primitives shared by every template in templates.py:
-  - brand colors / fonts loaded from tokens/
+Client-agnostic rendering primitives shared by every template in templates/:
   - paper-texture background generator
   - photo scrim/gradient overlay
   - chromatic-aberration "glitch" photo effect
-  - logo compositing with a legibility plate
   - safe text drawing with bbox-based layout helpers
 
-Run `pip install -r requirements.txt` before use (Pillow + numpy).
+None of these touch brand identity (colors/fonts/logo) — see brand.py for that.
 """
 
-import json
-import os
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps
 import numpy as np
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FONTS_DIR = os.path.join(REPO_ROOT, "assets", "fonts")
-LOGO_PATH = os.path.join(REPO_ROOT, "assets", "logo", "growth-academy-logo.png")
-TOKENS_PATH = os.path.join(REPO_ROOT, "tokens", "colors.json")
 
-with open(TOKENS_PATH) as f:
-    _tokens = json.load(f)
-
-CORAL = tuple(int(_tokens["coral"].lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-CORAL_BRIGHT = tuple(int(_tokens["coral_bright"].lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-OLIVE = tuple(int(_tokens["olive"].lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-BLACK = tuple(int(_tokens["black"].lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-CREAM = tuple(int(_tokens["cream"].lstrip("#")[i:i+2], 16) for i in (0, 2, 4))
-WHITE = (255, 255, 255)
-
-
-def font(name, size):
-    """name: 'anton' | 'bold' | 'medium' | 'italic' | 'regular'"""
-    files = {
-        "anton": "Anton-Regular.ttf",
-        "bold": "Poppins-Bold.ttf",
-        "medium": "Poppins-Medium.ttf",
-        "italic": "Poppins-Italic.ttf",
-        "regular": "Poppins-Regular.ttf",
-    }
-    return ImageFont.truetype(os.path.join(FONTS_DIR, files[name]), size)
-
-
-def make_paper(w, h, base=CREAM, noise_strength=6):
+def make_paper(w, h, base, noise_strength=6):
     """Subtle grain paper-texture background, used by the myth-bust poster template."""
     base_img = Image.new("RGB", (w, h), base)
     noise = (np.random.randn(h, w) * noise_strength).astype(np.int16)
@@ -94,28 +61,6 @@ def _shift(a, dx, dy):
     y1s, y1e = max(0, -dy), min(h, h - dy)
     shifted[y0s:y0e, x0s:x0e] = a[y1s:y1e, x1s:x1e]
     return shifted
-
-
-def paste_logo(canvas_rgba, x, y, logo_width=230, with_plate=True, plate_pad=16, plate_color=None):
-    """Composite the real brand logo (never recreate it with type). Returns the used (w, h)."""
-    logo = Image.open(LOGO_PATH).convert("RGBA")
-    scale = logo_width / logo.width
-    logo_h = int(logo.height * scale)
-    logo_small = logo.resize((logo_width, logo_h), Image.LANCZOS)
-
-    if with_plate:
-        plate_color = plate_color or (*CREAM, 235)
-        w, h = canvas_rgba.size
-        plate = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-        pdraw = ImageDraw.Draw(plate)
-        pdraw.rounded_rectangle(
-            [x - plate_pad, y - plate_pad, x + logo_width + plate_pad, y + logo_h + plate_pad],
-            radius=16, fill=plate_color,
-        )
-        canvas_rgba.alpha_composite(plate)
-
-    canvas_rgba.alpha_composite(logo_small, (x, y))
-    return logo_width, logo_h
 
 
 def draw_stacked_lines(draw, xy, lines, font_obj, line_gap=6):

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ slug }} — {{ spec.label }}{% endblock %}
+{% block content %}
+  <h1>{{ slug }} — {{ spec.label }}</h1>
+  <p class="hint">{{ spec.description }}</p>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <div class="generate-layout">
+    <form method="post" enctype="multipart/form-data" class="form">
+      {% for param in spec.params %}
+        <label>
+          {{ param.label }}{% if not param.required %} <span class="hint">(optional)</span>{% endif %}
+          {% if param.kind == "lines" %}
+            <textarea name="{{ param.name }}" rows="4" placeholder="one line per row" {% if param.required %}required{% endif %}></textarea>
+          {% elif param.kind == "bool" %}
+            <input type="checkbox" name="{{ param.name }}" {% if param.default %}checked{% endif %}>
+          {% elif param.kind == "json" %}
+            <textarea name="{{ param.name }}" rows="4" placeholder="JSON">{{ param.default | tojson if param.default is not none else "" }}</textarea>
+          {% elif param.kind == "color" %}
+            <input type="color" name="{{ param.name }}" value="{{ param.default or '#000000' }}">
+          {% elif param.kind == "photo" %}
+            <select name="{{ param.name }}">
+              <option value="">-- choose existing photo --</option>
+              {% for p in photos %}
+                <option value="{{ p }}">{{ p }}</option>
+              {% endfor %}
+            </select>
+            <span class="hint">or upload new:</span>
+            <input type="file" name="{{ param.name }}_upload" accept="image/*">
+          {% else %}
+            <input type="text" name="{{ param.name }}" value="{{ param.default or '' }}" {% if param.required %}required{% endif %}>
+          {% endif %}
+          {% if param.help %}<span class="field-help">{{ param.help }}</span>{% endif %}
+        </label>
+      {% endfor %}
+      <button type="submit">Generate</button>
+    </form>
+
+    {% if output_url %}
+      <div class="preview">
+        <img src="{{ output_url }}" alt="Generated preview">
+        <a class="button" href="{{ output_url }}" download>Download</a>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

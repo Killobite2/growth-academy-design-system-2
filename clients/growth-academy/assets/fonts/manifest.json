@@ -1,0 +1,7 @@
+{
+  "anton": {"file": "Anton-Regular.ttf"},
+  "bold": {"file": "Poppins-Bold.ttf"},
+  "medium": {"file": "Poppins-Medium.ttf"},
+  "italic": {"file": "Poppins-Italic.ttf"},
+  "regular": {"file": "Poppins-Regular.ttf"}
+}

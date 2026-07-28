@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ slug }} — Brand setup{% endblock %}
+{% block content %}
+  <h1>{{ slug }} — Brand setup</h1>
+
+  <section class="card">
+    <h2>Colors</h2>
+    <form method="post" class="form form-inline">
+      <input type="hidden" name="action" value="colors">
+      {% for field, value in colors.items() %}
+        <label>{{ field }}
+          <input type="color" name="{{ field }}" value="{{ value }}">
+        </label>
+      {% endfor %}
+      <button type="submit">Save colors</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Logo</h2>
+    <div class="logo-list">
+      {% for logo in logos %}
+        <div class="logo-item {% if logo == primary_logo %}primary{% endif %}">
+          <img src="{{ url_for('clients.client_file', slug=slug, relpath='assets/logo/' + logo) }}" alt="{{ logo }}">
+          <div>{{ logo }}{% if logo == primary_logo %} (primary){% endif %}</div>
+          {% if logo != primary_logo %}
+            <form method="post">
+              <input type="hidden" name="action" value="logo_set_primary">
+              <input type="hidden" name="filename" value="{{ logo }}">
+              <button type="submit">Set primary</button>
+            </form>
+          {% endif %}
+        </div>
+      {% else %}
+        <p>No logo uploaded yet.</p>
+      {% endfor %}
+    </div>
+    <form method="post" enctype="multipart/form-data" class="form-inline">
+      <input type="hidden" name="action" value="logo_upload">
+      <input type="file" name="logo" accept="image/*" required>
+      <button type="submit">Upload logo</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Fonts</h2>
+    <table class="font-table">
+      <thead><tr><th>Role</th><th>Current</th><th>Upload file</th><th>or name + fallback</th></tr></thead>
+      <tbody>
+        {% for role in font_roles %}
+          {% set entry = font_manifest.get(role) %}
+          <tr>
+            <td>{{ role }}</td>
+            <td>
+              {% if entry and entry.file %}{{ entry.file }}
+              {% elif entry and entry.name %}"{{ entry.name }}" (no file — renders via default)
+              {% else %}default{% endif %}
+            </td>
+            <td>
+              <form method="post" enctype="multipart/form-data" class="form-inline">
+                <input type="hidden" name="action" value="font">
+                <input type="hidden" name="role" value="{{ role }}">
+                <input type="file" name="font_file" accept=".ttf,.otf">
+                <button type="submit">Upload</button>
+              </form>
+            </td>
+            <td>
+              <form method="post" class="form-inline">
+                <input type="hidden" name="action" value="font">
+                <input type="hidden" name="role" value="{{ role }}">
+                <input type="text" name="font_name" placeholder="e.g. Montserrat">
+                <select name="fallback_role">
+                  {% for r in font_roles %}
+                    <option value="{{ r }}" {% if r == role %}selected{% endif %}>{{ r }}</option>
+                  {% endfor %}
+                </select>
+                <button type="submit">Save name</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Guidelines</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="action" value="guidelines">
+      <textarea name="guidelines" rows="12">{{ guidelines }}</textarea>
+      <button type="submit">Save guidelines</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Learnings <span class="hint">(read-only — updated via Claude Code)</span></h2>
+    <pre class="readonly-block">{{ learnings }}</pre>
+  </section>
+{% endblock %}

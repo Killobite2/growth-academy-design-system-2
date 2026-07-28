@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Clients — Design System Generator{% endblock %}
+{% block content %}
+  <h1>Clients</h1>
+  {% if slugs %}
+    <ul class="client-list">
+      {% for s in slugs %}
+        <li>
+          <a href="{{ url_for('brand.edit_brand', slug=s) }}">{{ s }}</a>
+          <span class="client-actions">
+            <a href="{{ url_for('generate.picker', slug=s) }}">generate</a>
+            <a href="{{ url_for('samples.view_samples', slug=s) }}">samples</a>
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No clients yet.</p>
+  {% endif %}
+  <a class="button" href="{{ url_for('clients.new_client') }}">+ New client</a>
+{% endblock %}

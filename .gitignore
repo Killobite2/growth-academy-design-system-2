@@ -1,11 +1,15 @@
 # Generated output — regenerable, don't bloat the repo
-examples/output/*
-!examples/output/.gitkeep
+clients/*/outputs/*
+!clients/*/outputs/.gitkeep
 
-# Source photos are usually personal/unpublished — keep out of git by default.
-# Remove this line if you want to version-control specific reference photos.
-assets/photos/*
-!assets/photos/.gitkeep
+# Source photos and dropped samples are usually personal/unpublished — keep out of git by default.
+clients/*/assets/photos/*
+!clients/*/assets/photos/.gitkeep
+clients/*/assets/samples/*
+!clients/*/assets/samples/manifest.json
+
+# Uploaded logos/fonts are client-specific binaries added at runtime via the web app,
+# not meant to be hand-edited in git — but keep them versioned since they're brand assets.
 
 # Python
 __pycache__/

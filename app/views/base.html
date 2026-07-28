@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Design System Generator{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('clients.index') }}">Design System Generator</a>
+    {% if slug %}
+      <nav class="tabs">
+        <a href="{{ url_for('brand.edit_brand', slug=slug) }}">Brand setup</a>
+        <a href="{{ url_for('samples.view_samples', slug=slug) }}">Samples</a>
+        <a href="{{ url_for('generate.picker', slug=slug) }}">Generate</a>
+      </nav>
+      <span class="client-name">{{ slug }}</span>
+    {% endif %}
+  </header>
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

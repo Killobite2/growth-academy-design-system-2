@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}New client{% endblock %}
+{% block content %}
+  <h1>New client</h1>
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+  <form method="post" class="form">
+    <label>Display name
+      <input type="text" name="display_name" required>
+    </label>
+    <label>Slug (optional — derived from name if left blank)
+      <input type="text" name="slug" placeholder="acme-widgets">
+    </label>
+    <button type="submit">Create client</button>
+  </form>
+{% endblock %}
