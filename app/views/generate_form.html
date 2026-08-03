@@ -7,34 +7,77 @@
   {% if error %}<p class="error">{{ error }}</p>{% endif %}
 
   <div class="generate-layout">
-    <form method="post" enctype="multipart/form-data" class="form">
+    <form method="post" enctype="multipart/form-data" class="form"
+          action="{{ url_for('generate.run_template', slug=slug, template_key=spec.key) }}">
+      <div class="smart-fill card">
+        <label>
+          Creative brief <span class="hint">(optional — AI-assisted)</span>
+          <textarea name="_brief" rows="2"
+                    placeholder="e.g. headline about follow-up speed for support coordinators">{{ brief }}</textarea>
+        </label>
+        <button type="submit" name="action" value="smart_fill" formnovalidate>Suggest copy</button>
+      </div>
+
       {% for param in spec.params %}
         <label>
           {{ param.label }}{% if not param.required %} <span class="hint">(optional)</span>{% endif %}
           {% if param.kind == "lines" %}
-            <textarea name="{{ param.name }}" rows="4" placeholder="one line per row" {% if param.required %}required{% endif %}></textarea>
+            <textarea name="{{ param.name }}" rows="4" placeholder="one line per row">{{ values.get(param.name) or '' }}</textarea>
           {% elif param.kind == "bool" %}
-            <input type="checkbox" name="{{ param.name }}" {% if param.default %}checked{% endif %}>
+            <input type="checkbox" name="{{ param.name }}" {% if values.get(param.name) %}checked{% endif %}>
           {% elif param.kind == "json" %}
-            <textarea name="{{ param.name }}" rows="4" placeholder="JSON">{{ param.default | tojson if param.default is not none else "" }}</textarea>
+            <textarea name="{{ param.name }}" rows="4" placeholder="JSON">{{ values.get(param.name) or '' }}</textarea>
           {% elif param.kind == "color" %}
-            <input type="color" name="{{ param.name }}" value="{{ param.default or '#000000' }}">
+            <input type="color" name="{{ param.name }}" value="{{ values.get(param.name) or '#000000' }}">
           {% elif param.kind == "photo" %}
             <select name="{{ param.name }}">
               <option value="">-- choose existing photo --</option>
-              {% for p in photos %}
-                <option value="{{ p }}">{{ p }}</option>
-              {% endfor %}
+              {% if photos %}
+                <optgroup label="Photos">
+                  {% for p in photos %}
+                    <option value="{{ p }}" {% if values.get(param.name) == p %}selected{% endif %}>{{ p }}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endif %}
+              {% if ai_photos %}
+                <optgroup label="🤖 AI-generated">
+                  {% for p in ai_photos %}
+                    <option value="{{ p }}" {% if values.get(param.name) == p %}selected{% endif %}>🤖 {{ p.split('/')[-1] }}</option>
+                  {% endfor %}
+                </optgroup>
+              {% endif %}
             </select>
             <span class="hint">or upload new:</span>
             <input type="file" name="{{ param.name }}_upload" accept="image/*">
+            <div class="ai-photo card">
+              <label>
+                Or generate a background with AI <span class="hint">(assistive — a plain background/scene image, not final artwork; always review the result)</span>
+                <input type="text" name="_ai_prompt" placeholder="e.g. warm sunset over a suburban street" value="{{ ai_prompt }}">
+              </label>
+              <select name="_ai_style">
+                <option value="">No style</option>
+                <option value="photo">Photographic</option>
+                <option value="illustration">Illustration</option>
+                <option value="cinematic">Cinematic</option>
+              </select>
+              <button type="submit" name="action" value="generate_ai_photo" formnovalidate>Generate with AI</button>
+            </div>
           {% else %}
-            <input type="text" name="{{ param.name }}" value="{{ param.default or '' }}" {% if param.required %}required{% endif %}>
+            <input type="text" name="{{ param.name }}" value="{{ values.get(param.name) or '' }}">
           {% endif %}
           {% if param.help %}<span class="field-help">{{ param.help }}</span>{% endif %}
         </label>
       {% endfor %}
-      <button type="submit">Generate</button>
+      {% if spec.svg_func %}
+        <label>
+          Format
+          <select name="_format">
+            <option value="jpg" {% if format != "svg" %}selected{% endif %}>JPG (raster)</option>
+            <option value="svg" {% if format == "svg" %}selected{% endif %}>SVG (vector — drag into Figma)</option>
+          </select>
+        </label>
+      {% endif %}
+      <button type="submit" name="action" value="generate">Generate</button>
     </form>
 
     {% if output_url %}

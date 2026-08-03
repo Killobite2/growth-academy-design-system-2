@@ -25,6 +25,7 @@ class TemplateSpec:
     func: Callable
     params: List[Param] = field(default_factory=list)
     description: str = ""
+    svg_func: Callable = None
 
 
 _REGISTRY = {}
@@ -35,6 +36,14 @@ def template(key, label, params, description=""):
         _REGISTRY[key] = TemplateSpec(key=key, label=label, func=func, params=params, description=description)
         return func
     return decorator
+
+
+def register_svg(key, func):
+    """Attach a vector-output sibling to an already-registered template. Call this
+    once at the bottom of a template's module, after its @template-decorated raster
+    function -- keeps SVG support additive, without touching the raster registration."""
+    _REGISTRY[key].svg_func = func
+    return func
 
 
 def all_templates():

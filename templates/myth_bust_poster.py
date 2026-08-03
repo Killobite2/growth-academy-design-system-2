@@ -17,7 +17,8 @@ Usage example:
 from PIL import Image, ImageDraw
 
 from design_system import render
-from .registry import template, Param
+from design_system.render_svg import SvgCanvas
+from .registry import template, Param, register_svg
 
 W, H = 1080, 1350
 
@@ -70,3 +71,40 @@ def myth_bust_poster(brand, photo_path, setup_lines, struck_word, correction_lin
     draw.rectangle([margin, 70, margin + 70, 76], fill=brand.CORAL)
     canvas.save(out_path, quality=95)
     return out_path
+
+
+def myth_bust_poster_svg(brand, photo_path, setup_lines, struck_word, correction_lines,
+                          attribution, out_path, grayscale=True):
+    """Vector sibling of myth_bust_poster -- same params/layout, SVG output."""
+    canvas = SvgCanvas(W, H)
+    canvas.embed_paper(brand, W, H)
+
+    target_w = 620
+    src = Image.open(photo_path).convert("RGB")
+    glitched_probe_h = int(src.height * target_w / src.width)
+    px, py = W - target_w - 40, H - glitched_probe_h - 40
+    canvas.embed_photo(photo_path, px, py, target_w, glitched_probe_h,
+                       chromatic=True, grayscale=grayscale)
+
+    margin = 70
+    y = 110
+    y = canvas.draw_stacked_lines(brand, margin, y, [(t, brand.BLACK) for t in setup_lines],
+                                   "bold", 46, line_gap=4)
+
+    y_strike = y + 14
+    sb_bottom = canvas.strike_word(brand, margin, y_strike, struck_word, "anton", 64,
+                                    text_color=(120, 116, 108), strike_color=brand.CORAL)
+    y3 = sb_bottom + 18
+
+    yb2 = canvas.draw_stacked_lines(brand, margin, y3, [(t, brand.CORAL) for t in correction_lines],
+                                     "anton", 92, line_gap=2)
+
+    attr_y = yb2 + 26
+    canvas.text(brand, margin, attr_y, f"— {attribution}", "medium", 26, (70, 68, 62))
+
+    canvas.rect(margin, 70, 70, 6, fill=brand.CORAL)
+    canvas.save(out_path)
+    return out_path
+
+
+register_svg("myth-bust", myth_bust_poster_svg)

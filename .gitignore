@@ -16,5 +16,8 @@ __pycache__/
 *.pyc
 .venv/
 
+# Local secrets — never commit real Flask/OAuth/DB credentials
+.env
+
 # OS
 .DS_Store

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "20260729-170301-8805eb",
+    "template_key": "myth-bust",
+    "timestamp": "2026-07-29 17:03:01",
+    "output_path": "outputs/myth-bust/20260729-170301.jpg",
+    "copy_values": {
+      "setup_lines": [
+        "Because getting support shouldn't be another hurdle."
+      ],
+      "struck_word": "TEST",
+      "correction_lines": [
+        "Because getting support shouldn't be another hurdle."
+      ],
+      "attribution": "TEST"
+    }
+  }
+]

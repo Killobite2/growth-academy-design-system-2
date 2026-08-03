@@ -3,15 +3,137 @@
 {% block content %}
   <h1>{{ slug }} — Brand setup</h1>
 
+  <a class="button" href="{{ url_for('brand.export_brand', slug=slug) }}" download>Download brand summary</a>
+  <p class="hint">Guidelines, colors, fonts, logo, and learnings bundled into one file — drop it into Bloom, a Claude.ai chat, or any other tool to generate creatives there.</p>
+
+  <a class="button" href="{{ url_for('brand.export_brand_bundle', slug=slug) }}" download>Download brand bundle (.zip)</a>
+  <p class="hint">Same summary plus the actual files behind it — color tokens, uploaded fonts, logo, sample thumbnails, and recent outputs. Unzip it and attach the relevant files individually to a Claude.ai chat (it doesn't accept .zip uploads directly).</p>
+
+  {% if color_conflicts or font_conflicts %}
+    <section class="card conflict-card">
+      <h2>Resolve conflicts <span class="hint">(Guidelines and Website disagree — pick one per row)</span></h2>
+      {% for role, items in color_conflicts.items() %}
+        <div class="conflict-row">
+          <span class="conflict-label">Color '{{ role }}'</span>
+          {% for item in items %}
+            <button type="button" class="chip" style="background:{{ item.hex }}"
+                    onclick="applyColorSuggestion('{{ role }}', '{{ item.hex }}')">{{ item.source }}: {{ item.hex }}</button>
+          {% endfor %}
+        </div>
+      {% endfor %}
+      {% for role, items in font_conflicts.items() %}
+        <div class="conflict-row">
+          <span class="conflict-label">Font '{{ role }}'</span>
+          {% for item in items %}
+            <button type="button" class="chip"
+                    onclick="applyFontSuggestion('{{ role }}', '{{ item.name }}')">{{ item.source }}: {{ item.name }}</button>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Guidelines</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="action" value="guidelines">
+      <textarea name="guidelines" rows="12">{{ guidelines }}</textarea>
+      <button type="submit">Save guidelines</button>
+    </form>
+
+    <form method="post" enctype="multipart/form-data" class="form"
+          action="{{ url_for('brand.extract_guidelines', slug=slug) }}">
+      <span class="hint">Or extract from a brand deck / style guide / campaign brief:</span>
+      <input type="file" name="guidelines_file" accept=".pdf,.txt,.docx">
+      <span class="hint">...or paste text instead of uploading a file:</span>
+      <textarea name="guidelines_text" rows="4" placeholder="Paste brand voice notes, a campaign brief, etc."></textarea>
+      <button type="submit">Extract Brand Info</button>
+    </form>
+    {% if pdf_error %}<p class="error">{{ pdf_error }}</p>{% endif %}
+
+    {% if guidelines_draft %}
+      <div class="pdf-review card">
+        <h3>Review extracted guidelines <span class="hint">(not saved yet — edit, then save)</span></h3>
+        <form method="post" class="form" action="{{ url_for('brand.edit_brand', slug=slug) }}">
+          <input type="hidden" name="action" value="guidelines">
+          <textarea name="guidelines" rows="12">{{ guidelines_draft }}</textarea>
+          <button type="submit">Save guidelines</button>
+        </form>
+      </div>
+    {% endif %}
+    {% if guidelines_extracted and guidelines_extracted.logo_desc %}
+      <p class="hint">Logo, from {{ guidelines_extracted.source }}: {{ guidelines_extracted.logo_desc }}</p>
+    {% endif %}
+  </section>
+
+  {% if concept_results %}
+    <section class="card">
+      <h2>Auto-generated from extracted concepts</h2>
+      <div class="concept-gallery">
+        {% for r in concept_results %}
+          <div class="concept-item">
+            <p class="hint">{{ r.concept | truncate(80) }}</p>
+            {% if r.output_url %}
+              <img src="{{ r.output_url }}" alt="{{ r.template_key }}">
+              <a class="button" href="{{ r.output_url }}" download>Download</a>
+            {% else %}
+              <p class="error">{{ r.error }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+  {% endif %}
+
+  <section class="card">
+    <h2>Website <span class="hint">(best-effort — a secondary source, fills what Guidelines didn't cover)</span></h2>
+    <form method="post" class="form-inline" action="{{ url_for('brand.website_scan_view', slug=slug) }}">
+      <input type="text" name="website_url" placeholder="https://example.com"
+             value="{{ website_extracted.source_url if website_extracted else '' }}">
+      <button type="submit">Scan Website</button>
+    </form>
+    {% if website_error %}<p class="error">{{ website_error }}</p>{% endif %}
+    {% if website_extracted %}
+      <div class="website-findings">
+        {% if website_extracted.logo_url %}
+          <div class="logo-item">
+            <img src="{{ website_extracted.logo_url }}" alt="Website logo candidate">
+            <form method="post">
+              <input type="hidden" name="action" value="logo_use_website_candidate">
+              <button type="submit">Use this logo</button>
+            </form>
+          </div>
+        {% endif %}
+        {% if website_extracted.style_notes %}
+          <p class="hint">Tone: {{ website_extracted.style_notes }}</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
   <section class="card">
     <h2>Colors</h2>
-    <form method="post" class="form form-inline">
+    <form method="post" class="form">
       <input type="hidden" name="action" value="colors">
-      {% for field, value in colors.items() %}
-        <label>{{ field }}
-          <input type="color" name="{{ field }}" value="{{ value }}">
-        </label>
-      {% endfor %}
+      <div class="color-grid">
+        {% for field, value in colors.items() %}
+          <label class="color-field">
+            <span class="color-swatch" style="background: {{ value }}"></span>
+            <input type="color" name="{{ field }}" value="{{ value }}" id="color-input-{{ field }}"
+                   oninput="this.previousElementSibling.style.background=this.value; this.nextElementSibling.nextElementSibling.textContent=this.value;">
+            <span class="color-name">{{ field }}</span>
+            <span class="color-hex">{{ value }}</span>
+            {% if color_suggestions.get(field) %}
+              <div class="chip-row">
+                {% for item in color_suggestions[field] %}
+                  <button type="button" class="chip" style="background:{{ item.hex }}"
+                          onclick="applyColorSuggestion('{{ field }}', '{{ item.hex }}')">{{ item.source }}</button>
+                {% endfor %}
+              </div>
+            {% endif %}
+          </label>
+        {% endfor %}
+      </div>
       <button type="submit">Save colors</button>
     </form>
   </section>
@@ -30,14 +152,21 @@
               <button type="submit">Set primary</button>
             </form>
           {% endif %}
+          <form method="post" class="form-inline">
+            <input type="hidden" name="action" value="logo_tag">
+            <input type="hidden" name="filename" value="{{ logo }}">
+            <input type="text" name="tags" placeholder="transparent, outlined..."
+                   value="{{ (logo_tags.get(logo, {}).tags or []) | join(', ') }}">
+            <button type="submit">Save tags</button>
+          </form>
         </div>
       {% else %}
         <p>No logo uploaded yet.</p>
       {% endfor %}
     </div>
-    <form method="post" enctype="multipart/form-data" class="form-inline">
+    <form method="post" enctype="multipart/form-data" class="form-inline" id="logo-upload-form">
       <input type="hidden" name="action" value="logo_upload">
-      <input type="file" name="logo" accept="image/*" required>
+      <input type="file" name="logo" accept="image/*" id="logo-upload-input" required>
       <button type="submit">Upload logo</button>
     </form>
   </section>
@@ -55,6 +184,14 @@
               {% if entry and entry.file %}{{ entry.file }}
               {% elif entry and entry.name %}"{{ entry.name }}" (no file — renders via default)
               {% else %}default{% endif %}
+              {% if font_suggestions.get(role) %}
+                <div class="chip-row">
+                  {% for item in font_suggestions[role] %}
+                    <button type="button" class="chip"
+                            onclick="applyFontSuggestion('{{ role }}', '{{ item.name }}')">{{ item.source }}: {{ item.name }}</button>
+                  {% endfor %}
+                </div>
+              {% endif %}
             </td>
             <td>
               <form method="post" enctype="multipart/form-data" class="form-inline">
@@ -68,7 +205,7 @@
               <form method="post" class="form-inline">
                 <input type="hidden" name="action" value="font">
                 <input type="hidden" name="role" value="{{ role }}">
-                <input type="text" name="font_name" placeholder="e.g. Montserrat">
+                <input type="text" name="font_name" placeholder="e.g. Montserrat" id="font-input-{{ role }}">
                 <select name="fallback_role">
                   {% for r in font_roles %}
                     <option value="{{ r }}" {% if r == role %}selected{% endif %}>{{ r }}</option>
@@ -84,16 +221,50 @@
   </section>
 
   <section class="card">
-    <h2>Guidelines</h2>
-    <form method="post" class="form">
-      <input type="hidden" name="action" value="guidelines">
-      <textarea name="guidelines" rows="12">{{ guidelines }}</textarea>
-      <button type="submit">Save guidelines</button>
-    </form>
+    <h2>Learnings <span class="hint">(read-only — updated via Claude Code)</span></h2>
+    <pre class="readonly-block">{{ learnings }}</pre>
+
+    {% if onboarding_diff %}
+      <div class="learnings-diff card">
+        <h3>Onboarding update pending <span class="hint">(what changed this session)</span></h3>
+        <ul class="diff-list">
+          {% for line in onboarding_diff %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+        <form method="post" class="form">
+          <input type="hidden" name="action" value="onboarding_save_learnings">
+          <label>Why did you change this? <span class="hint">(optional)</span>
+            <textarea name="note" rows="2"></textarea>
+          </label>
+          <button type="submit">Save &amp; Update Learnings</button>
+        </form>
+      </div>
+    {% endif %}
   </section>
 
   <section class="card">
-    <h2>Learnings <span class="hint">(read-only — updated via Claude Code)</span></h2>
-    <pre class="readonly-block">{{ learnings }}</pre>
+    <h2>Previous projects <span class="hint">(used as style examples for Smart Fill)</span></h2>
+    <table class="history-table">
+      <thead><tr><th>Template</th><th>Summary</th><th>When</th><th></th></tr></thead>
+      <tbody>
+        {% for entry in project_history %}
+          <tr>
+            <td>{{ entry.template_key }}</td>
+            <td>{{ entry.copy_values.values() | map('string') | join(' · ') | truncate(80) }}</td>
+            <td>{{ entry.timestamp }}</td>
+            <td>
+              <form method="post" class="form-inline">
+                <input type="hidden" name="action" value="delete_project_history">
+                <input type="hidden" name="entry_id" value="{{ entry.id }}">
+                <button type="submit">Delete</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4">No projects generated yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </section>
+
+  <script src="{{ url_for('static', filename='js/brand-onboarding.js') }}"></script>
 {% endblock %}

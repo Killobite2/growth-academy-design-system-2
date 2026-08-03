@@ -14,7 +14,8 @@ Usage example:
 
 from PIL import Image, ImageDraw
 
-from .registry import template, Param
+from design_system.render_svg import SvgCanvas
+from .registry import template, Param, register_svg
 
 W, H = 1080, 1350
 
@@ -64,3 +65,38 @@ def quote_card(brand, photo_path, handle, quote_lines, out_path, cta_text=None, 
 
     photo.convert("RGB").save(out_path, quality=95)
     return out_path
+
+
+def quote_card_svg(brand, photo_path, handle, quote_lines, out_path, cta_text=None, card_box=None):
+    """Vector sibling of quote_card -- same params/layout, SVG output."""
+    canvas = SvgCanvas(W, H)
+    canvas.embed_photo_cropped(photo_path, 0, 0, W, H)
+
+    if card_box is None:
+        card_box = (60, 580, W - 60, 1040)
+    cx0, cy0, cx1, cy1 = card_box
+    canvas.rounded_rect(cx0, cy0, cx1 - cx0, cy1 - cy0, radius=28, fill=(*brand.CREAM, 245))
+
+    avatar_d = 64
+    ax, ay = cx0 + 40, cy0 + 40
+    canvas.ellipse(ax, ay, ax + avatar_d, ay + avatar_d, fill=(210, 208, 200))
+
+    canvas.text(brand, ax + avatar_d + 20, ay + 16, handle, "bold", 28, brand.BLACK)
+
+    f_quote_bold = brand.font("bold", 32)
+    f_quote_reg = brand.font("medium", 30)
+    qy = ay + avatar_d + 40
+    for i, s in enumerate(quote_lines):
+        bold = i < len(quote_lines) - 1
+        role, size, f = ("bold", 32, f_quote_bold) if bold else ("medium", 30, f_quote_reg)
+        canvas.text(brand, cx0 + 40, qy, s, role, size, brand.BLACK)
+        qy = qy + f.getbbox(s)[3] + 10
+
+    if cta_text:
+        canvas.text(brand, cx0 + 40, qy + 20, cta_text, "italic", 28, brand.BLACK)
+
+    canvas.save(out_path)
+    return out_path
+
+
+register_svg("quote-card", quote_card_svg)

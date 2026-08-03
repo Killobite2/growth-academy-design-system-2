@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}{{ slug }} — Workspace{% endblock %}
+{% block content %}
+  <h1>{{ slug }} — Workspace</h1>
+
+  {% include "_drive_status.html" %}
+
+  {% if connected %}
+    {% if not workspace or not workspace.drive_root_folder_id %}
+      <div class="card">
+        <h2>Set up this client's Drive workspace</h2>
+        <p class="hint">
+          This creates a folder in your Drive (nested under "Client Creative Files") with a
+          starter set of categories — Reels, Ads, Raw Footage, Final Exports — that you can
+          rename, delete, or add to afterward. If this client already has a folder in Drive,
+          paste its URL or ID instead of creating a new one.
+        </p>
+        <form class="form" method="post" action="{{ url_for('workspace.setup_workspace', slug=slug) }}">
+          <label>Existing Drive folder URL or ID (optional)
+            <input type="text" name="existing_folder_id" placeholder="https://drive.google.com/drive/folders/...">
+          </label>
+          <button type="submit">Set up workspace</button>
+        </form>
+      </div>
+    {% else %}
+      <div class="card">
+        <h2>Categories</h2>
+        <nav class="tabs category-tabs">
+          {% for c in categories %}
+            <a href="{{ url_for('workspace.view_category', slug=slug, category_id=c.id) }}"
+               class="{% if active_category and c.id == active_category.id %}active{% endif %}">{{ c.name }}</a>
+          {% endfor %}
+        </nav>
+
+        <details class="category-manage">
+          <summary>Manage categories</summary>
+          <form class="form form-inline" method="post" action="{{ url_for('workspace.create_category', slug=slug) }}">
+            <input type="text" name="name" placeholder="New category name" required>
+            <button type="submit">Add category</button>
+          </form>
+          {% if active_category %}
+            <form class="form form-inline" method="post" action="{{ url_for('workspace.rename_category', slug=slug, category_id=active_category.id) }}">
+              <input type="text" name="name" value="{{ active_category.name }}" required>
+              <button type="submit">Rename "{{ active_category.name }}"</button>
+            </form>
+            <form method="post" action="{{ url_for('workspace.delete_category', slug=slug, category_id=active_category.id) }}"
+                  onsubmit="return confirm('Remove this category from the app? The Drive folder itself is left untouched.');">
+              <button type="submit" class="link-button">Delete "{{ active_category.name }}" (Drive folder is kept)</button>
+            </form>
+          {% endif %}
+        </details>
+      </div>
+
+      {% if active_category %}
+        <div class="card">
+          <h2>{{ active_category.name }}</h2>
+
+          <div id="dropzone" class="dropzone">
+            <p>Drag files here, or click to choose</p>
+            <input type="file" id="file-input" multiple hidden>
+          </div>
+
+          <form class="form form-inline" id="search-form">
+            <input type="text" id="search-q" placeholder="Search filename...">
+            <select id="search-type">
+              <option value="">All types</option>
+              <option value="image/">Images</option>
+              <option value="video/">Videos</option>
+            </select>
+            <input type="text" id="search-tag" placeholder="Filter by tag">
+          </form>
+
+          {% include "_file_grid.html" %}
+        </div>
+      {% endif %}
+
+      <div class="card">
+        <h2>Canva links</h2>
+        <ul class="canva-link-list">
+          {% for link in canva_links %}
+            <li>
+              <a href="{{ link.url }}" target="_blank" rel="noopener">{{ link.title }}</a>
+              {% if link.category %}<span class="hint">({{ link.category.name }})</span>{% endif %}
+              {% if link.notes %}<div class="hint">{{ link.notes }}</div>{% endif %}
+              <form method="post" action="{{ url_for('canva.delete_link', slug=slug, link_id=link.id) }}">
+                <button type="submit" class="link-button">Remove</button>
+              </form>
+            </li>
+          {% else %}
+            <li class="hint">No Canva links yet.</li>
+          {% endfor %}
+        </ul>
+
+        <form class="form" method="post" action="{{ url_for('canva.add_link', slug=slug) }}">
+          <label>Title
+            <input type="text" name="title" required>
+          </label>
+          <label>Canva URL
+            <input type="url" name="url" required placeholder="https://www.canva.com/design/...">
+          </label>
+          <label>Notes (optional)
+            <input type="text" name="notes">
+          </label>
+          <label>Attach to category (optional — leave blank for client-level)
+            <select name="category_id">
+              <option value="">Client-level</option>
+              {% for c in categories %}
+                <option value="{{ c.id }}" {% if active_category and c.id == active_category.id %}selected{% endif %}>{{ c.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <button type="submit">Add Canva link</button>
+        </form>
+      </div>
+
+      {% if active_category %}
+        <script>
+          window.WORKSPACE_UPLOAD_URL = {{ url_for('workspace.upload_file', slug=slug, category_id=active_category.id)|tojson }};
+          window.WORKSPACE_CATEGORY_URL = {{ url_for('workspace.view_category', slug=slug, category_id=active_category.id)|tojson }};
+          window.WORKSPACE_URLS = {
+            addTag: {{ url_for('workspace.add_tag', slug=slug, file_id='__FILE__')|tojson }},
+            removeTag: {{ url_for('workspace.remove_tag', slug=slug, file_id='__FILE__', tag_id=0)|tojson }},
+            deleteFile: {{ url_for('workspace.delete_file', slug=slug, file_id='__FILE__')|tojson }}
+          };
+        </script>
+        <script src="{{ url_for('static', filename='js/workspace.js') }}"></script>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+{% endblock %}

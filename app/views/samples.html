@@ -1,36 +1,80 @@
 {% extends "base.html" %}
 {% block title %}{{ slug }} — Samples{% endblock %}
-{% block content %}
-  <h1>{{ slug }} — Samples</h1>
-  <p class="hint">
-    Drop in past ads, screenshots, or example creatives as style references, with a note
-    on why each one matters. This just stores the raw material — to actually turn it into
-    updated brand learnings, ask Claude Code to "update learnings for {{ slug }}" and it'll
-    read what's here and edit <code>LEARNINGS.md</code>.
-  </p>
 
-  <div id="dropzone" class="dropzone">
-    <p>Drag files here, or click to choose</p>
-    <input type="file" id="file-input" multiple hidden>
-  </div>
-  <label>Note for the next upload(s)
-    <input type="text" id="note-input" placeholder="Why this sample matters">
-  </label>
-
+{% macro sample_gallery(slug, samples, drafts, token_suggestion_files) %}
   <div class="sample-gallery">
     {% for s in samples %}
       <div class="sample-item">
         <img src="{{ url_for('clients.client_file', slug=slug, relpath='assets/samples/' + s.file) }}" alt="{{ s.file }}">
         <div class="sample-note">{{ s.note or "(no note)" }}</div>
         <div class="sample-meta">{{ s.uploaded_at }}</div>
+        {% if drafts.get(s.file) %}
+          <form method="post" class="form sample-draft"
+                action="{{ url_for('samples.learn_sample', slug=slug, filename=s.file) }}">
+            <span class="hint">Style takeaway <span class="hint">(review before saving)</span></span>
+            <textarea name="takeaway" rows="3">{{ drafts[s.file] }}</textarea>
+            <div class="form-inline">
+              <button type="submit" name="action" value="save">Save to Learnings</button>
+              <button type="submit" name="action" value="discard">Discard</button>
+            </div>
+          </form>
+        {% endif %}
+        {% if s.file in token_suggestion_files %}
+          <p class="hint">This sample also suggested some color/font updates — review them on the
+            <a href="{{ url_for('brand.edit_brand', slug=slug) }}">Brand setup page</a>.</p>
+        {% endif %}
       </div>
     {% else %}
-      <p>No samples dropped in yet.</p>
+      <p>Nothing dropped in yet.</p>
     {% endfor %}
   </div>
+{% endmacro %}
 
-  <script>
-    window.SAMPLE_UPLOAD_URL = {{ url_for('samples.upload_sample', slug=slug)|tojson }};
-  </script>
+{% block content %}
+  <h1>{{ slug }} — Samples</h1>
+  <p class="hint">
+    Claude reads each dropped image and drafts a style takeaway for you to review before it's
+    saved to <code>LEARNINGS.md</code>. Brand guidelines always take priority over anything
+    learned here. If a takeaway doesn't appear (e.g. no API key configured), you can always ask
+    Claude Code to "update learnings for {{ slug }}" instead.
+  </p>
+
+  <section class="card">
+    <h2>Inspiration <span class="hint">(other people's ads/creatives as style references)</span></h2>
+    <p class="hint">
+      Drop in ads, screenshots, or creatives made by others, with a note on why each matters.
+      Claude extracts transferable STYLE technique only — layout, type treatment, color/contrast,
+      motifs — never the actual wording/content.
+    </p>
+    <div class="dropzone" data-upload-url="{{ url_for('samples.upload_sample', slug=slug) }}"
+         data-kind="inspiration" data-note-input="inspiration-note">
+      <p>Drag files here, or click to choose</p>
+      <input type="file" multiple hidden>
+    </div>
+    <label>Note for the next upload(s)
+      <input type="text" id="inspiration-note" placeholder="Why this one matters">
+    </label>
+    {{ sample_gallery(slug, inspiration_samples, drafts, token_suggestion_files) }}
+  </section>
+
+  <section class="card">
+    <h2>Past &amp; recent creative <span class="hint">(your own previously-published work)</span></h2>
+    <p class="hint">
+      Drop in graphics/ads you've actually published before. This is real precedent, so Claude
+      also notes voice/phrasing patterns worth reinforcing, not just layout — current guidelines
+      still win if they've since evolved. Learning-only: these don't appear as pickable photos in
+      Generate.
+    </p>
+    <div class="dropzone" data-upload-url="{{ url_for('samples.upload_sample', slug=slug) }}"
+         data-kind="past_creative" data-note-input="past-creative-note">
+      <p>Drag files here, or click to choose</p>
+      <input type="file" multiple hidden>
+    </div>
+    <label>Note for the next upload(s)
+      <input type="text" id="past-creative-note" placeholder="What this was / why it worked">
+    </label>
+    {{ sample_gallery(slug, past_creative_samples, drafts, token_suggestion_files) }}
+  </section>
+
   <script src="{{ url_for('static', filename='js/dropzone.js') }}"></script>
 {% endblock %}

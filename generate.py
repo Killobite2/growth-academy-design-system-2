@@ -52,6 +52,9 @@ def main():
     for spec in specs.values():
         p = sub.add_parser(spec.key, help=spec.description or spec.label)
         p.add_argument("--out", required=True, help="Output image path")
+        if spec.svg_func:
+            p.add_argument("--format", choices=["jpg", "svg"], default="jpg",
+                            help="Output format (svg is vector, importable into Figma)")
         for param in spec.params:
             _add_param_argument(p, param)
 
@@ -59,8 +62,11 @@ def main():
     spec = specs[args.command]
     brand = Brand.load(args.client)
 
+    use_svg = spec.svg_func and getattr(args, "format", "jpg") == "svg"
+    func = spec.svg_func if use_svg else spec.func
+
     kwargs = {param.name: getattr(args, param.name) for param in spec.params}
-    out_path = spec.func(brand=brand, out_path=args.out, **kwargs)
+    out_path = func(brand=brand, out_path=args.out, **kwargs)
 
     print(f"Saved: {out_path}")
 

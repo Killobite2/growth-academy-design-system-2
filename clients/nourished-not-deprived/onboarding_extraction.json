@@ -1,0 +1,78 @@
+{
+  "website_extracted": {
+    "extracted_at": "2026-08-03 11:49:53",
+    "source_url": "https://www.nourishednotdeprived.com/",
+    "logo_url": "https://www.nourishednotdeprived.com/wp-content/uploads/2023/02/NOURISHED_LOGO_LARGE-1-2048x611-1.png",
+    "logo_desc": "favicon/og:image found",
+    "colors": [
+      {
+        "hex": "#6EC1E4",
+        "suggested_role": null
+      },
+      {
+        "hex": "#9DA4A9",
+        "suggested_role": null
+      },
+      {
+        "hex": "#EF609B",
+        "suggested_role": null
+      },
+      {
+        "hex": "#69727D",
+        "suggested_role": null
+      },
+      {
+        "hex": "#4E97E6",
+        "suggested_role": null
+      },
+      {
+        "hex": "#192D55",
+        "suggested_role": null
+      },
+      {
+        "hex": "#3F444B",
+        "suggested_role": null
+      },
+      {
+        "hex": "#010101",
+        "suggested_role": null
+      }
+    ],
+    "fonts": [
+      {
+        "name": "Arial",
+        "suggested_role": null
+      },
+      {
+        "name": "FontAwesome",
+        "suggested_role": null
+      },
+      {
+        "name": "-apple-system",
+        "suggested_role": null
+      },
+      {
+        "name": "eicons",
+        "suggested_role": null
+      },
+      {
+        "name": "var( --e-global-typography-3f0f61c-font-family )",
+        "suggested_role": null
+      },
+      {
+        "name": "var( --e-global-typography-4f8a5b0-font-family )",
+        "suggested_role": null
+      },
+      {
+        "name": "var( --e-global-typography-7007206-font-family )",
+        "suggested_role": null
+      },
+      {
+        "name": "var( --e-global-typography-2877af5-font-family )",
+        "suggested_role": null
+      }
+    ],
+    "style_notes": ""
+  },
+  "samples_extracted": []
+}

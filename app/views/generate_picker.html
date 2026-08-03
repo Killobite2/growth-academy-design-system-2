@@ -2,12 +2,105 @@
 {% block title %}{{ slug }} — Generate{% endblock %}
 {% block content %}
   <h1>{{ slug }} — Generate</h1>
-  <ul class="template-list">
-    {% for spec in specs %}
-      <li>
-        <a href="{{ url_for('generate.run_template', slug=slug, template_key=spec.key) }}">{{ spec.label }}</a>
-        <p class="hint">{{ spec.description }}</p>
-      </li>
-    {% endfor %}
-  </ul>
+
+  {% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+  <form method="post" class="form">
+    <label>
+      What do you need? <span class="hint">(a hook, headline, sub-head, or just a rough idea — Claude picks the format and drafts the copy)</span>
+      <textarea name="brief" rows="4" placeholder="e.g. myth-busting post about follow-up speed for support coordinators">{{ brief }}</textarea>
+    </label>
+
+    <details class="pick-specific">
+      <summary>+ Add a specific headline, tone, or CTA <span class="hint">(optional)</span></summary>
+      <div class="form" style="margin-top: 10px;">
+        <label>
+          Headline <span class="hint">(used verbatim if the chosen format has one)</span>
+          <input type="text" name="headline" value="{{ headline }}" placeholder="e.g. Stop losing leads to slow follow-up">
+        </label>
+        <label>
+          Sub-headline
+          <input type="text" name="sub_headline" value="{{ sub_headline }}" placeholder="e.g. 24-hour response beats a perfect pitch">
+        </label>
+        <label>
+          Tone <span class="hint">(not necessary, but helps)</span>
+          <input type="text" name="tone" value="{{ tone }}" placeholder="e.g. playful, urgent, professional">
+        </label>
+        <label>
+          CTA
+          <input type="text" name="cta" value="{{ cta }}" placeholder="e.g. Book a free audit">
+        </label>
+        <label>
+          Words to avoid <span class="hint">(comma-separated)</span>
+          <input type="text" name="avoid_words" value="{{ avoid_words }}" placeholder="e.g. cheap, guru, hack">
+        </label>
+      </div>
+    </details>
+
+    <button type="submit">Find the right format</button>
+  </form>
+
+  <form method="post" action="{{ url_for('generate.suggest_ideas', slug=slug) }}">
+    <button type="submit">Suggest ideas for me <span class="hint">(no brief needed — drafts a few concepts from guidelines + learnings)</span></button>
+  </form>
+
+  {% if idea_error %}<p class="error">{{ idea_error }}</p>{% endif %}
+
+  {% if idea_results %}
+    <section class="card">
+      <h2>Suggested ideas</h2>
+      <ul class="template-list">
+        {% for idea in idea_results %}
+          <li>
+            <strong>{{ idea.label }}</strong>
+            <p class="hint">{{ idea.summary }}</p>
+            <form method="post" action="{{ url_for('generate.suggest_ideas_use', slug=slug) }}">
+              <input type="hidden" name="template_key" value="{{ idea.template_key }}">
+              <input type="hidden" name="values_json" value='{{ idea.values_json }}'>
+              <button type="submit">Use this</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+
+  <details class="pick-specific">
+    <summary>Or pick a specific format</summary>
+    <ul class="template-list">
+      {% for spec in specs %}
+        <li>
+          <a href="{{ url_for('generate.run_template', slug=slug, template_key=spec.key) }}">{{ spec.label }}</a>
+          <p class="hint">{{ spec.description }}</p>
+        </li>
+      {% endfor %}
+    </ul>
+  </details>
+
+  <section class="card">
+    <h2>Your assets <span class="hint">(reusable photos/graphics — pick from these instead of generating a new AI background every time)</span></h2>
+    <div class="dropzone" data-upload-url="{{ url_for('generate.upload_asset', slug=slug) }}">
+      <p>Drag files here, or click to choose</p>
+      <input type="file" multiple hidden>
+    </div>
+    <div class="sample-gallery">
+      {% for p in photos %}
+        <div class="sample-item">
+          <img src="{{ url_for('clients.client_file', slug=slug, relpath='assets/photos/' + p) }}" alt="{{ p }}">
+          <div class="sample-note">{{ p }}</div>
+        </div>
+      {% endfor %}
+      {% for p in ai_photos %}
+        <div class="sample-item">
+          <img src="{{ url_for('clients.client_file', slug=slug, relpath='assets/photos/' + p) }}" alt="{{ p }}">
+          <div class="sample-note">🤖 {{ p.split('/')[-1] }}</div>
+        </div>
+      {% endfor %}
+      {% if not photos and not ai_photos %}
+        <p>No assets uploaded yet.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <script src="{{ url_for('static', filename='js/dropzone.js') }}"></script>
 {% endblock %}

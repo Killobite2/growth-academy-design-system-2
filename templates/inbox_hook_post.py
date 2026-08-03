@@ -22,7 +22,8 @@ A/B test color treatment on identical copy/layout.
 from PIL import Image, ImageDraw
 
 from design_system import render
-from .registry import template, Param
+from design_system.render_svg import SvgCanvas
+from .registry import template, Param, register_svg
 
 W, H = 1080, 1350
 
@@ -163,3 +164,102 @@ def inbox_hook_post(brand, photo_path, hook_lines, subhead_lines, accent_color, 
 
     canvas.convert("RGB").save(out_path, quality=95)
     return out_path
+
+
+def inbox_hook_post_svg(brand, photo_path, hook_lines, subhead_lines, accent_color, out_path,
+                         kicker_text="COLD OUTREACH, FIXED", suburb="Parramatta NSW",
+                         unread_count=52, inbox_rows=None, name_text="Chris Lapa",
+                         role_text="The Growth Academy — NDIS Growth Coach",
+                         bg_color=(17, 16, 15)):
+    """Vector sibling of inbox_hook_post -- same params/layout, SVG output."""
+    if isinstance(accent_color, str):
+        accent_color = _hex_to_rgb(accent_color)
+    named_colors = {"white": brand.WHITE, "accent": accent_color}
+    resolved_hook_lines = [[(text, named_colors[color_name]) for text, color_name in run] for run in hook_lines]
+
+    inbox_rows = inbox_rows or DEFAULT_INBOX_ROWS
+    canvas = SvgCanvas(W, H)
+    canvas.rect(0, 0, W, H, fill=bg_color)
+
+    margin = 70
+
+    f_kicker = brand.font("bold", 26)
+    kb = f_kicker.getbbox(kicker_text)
+    kw, kh = kb[2] - kb[0], kb[3] - kb[1]
+    pad_x, pad_y = 22, 12
+    canvas.rounded_rect(margin, 66, kw + pad_x * 2, kh + pad_y * 2, radius=28, fill=accent_color)
+    canvas.text(brand, margin + pad_x, 66 + pad_y - 2, kicker_text, "bold", 26, brand.WHITE)
+
+    y = canvas.draw_mixed_lines(brand, margin, 160, resolved_hook_lines, "anton", 76, line_gap=6)
+
+    f_sub = brand.font("medium", 32)
+    y += 14
+    for line in subhead_lines:
+        canvas.text(brand, margin, y, line, "medium", 32, (198, 196, 190))
+        y = y + f_sub.getbbox(line)[3] + 8
+
+    card_box = (margin, y + 30, W - margin, y + 30 + 540)
+    cx0, cy0, cx1, cy1 = card_box
+    canvas.rounded_rect(cx0, cy0, cx1 - cx0, cy1 - cy0, radius=24,
+                         fill=(30, 29, 28, 255), outline=(58, 56, 53, 255), outline_width=2)
+
+    dot_colors = [(255, 95, 87), (255, 189, 46), (40, 200, 64)]
+    for i, c in enumerate(dot_colors):
+        dx = cx0 + 34 + i * 26
+        canvas.ellipse(dx, cy0 + 26, dx + 14, cy0 + 40, fill=c)
+
+    canvas.text(brand, cx0 + 128, cy0 + 22, "INBOX", "bold", 24, brand.WHITE)
+
+    badge_text = f"{unread_count} UNREAD"
+    f_badge = brand.font("bold", 22)
+    bb = f_badge.getbbox(badge_text)
+    bw, bh = bb[2] - bb[0], bb[3] - bb[1]
+    badge_x1 = cx1 - 30
+    canvas.rounded_rect(badge_x1 - bw - 28, cy0 + 20, bw + 28, bh + 18, radius=20, fill=accent_color)
+    canvas.text(brand, badge_x1 - bw - 14, cy0 + 27, badge_text, "bold", 22, brand.WHITE)
+
+    header_bottom = cy0 + 74
+    canvas.line(cx0 + 30, header_bottom, cx1 - 30, header_bottom, (58, 56, 53), width=2)
+
+    f_sender = brand.font("bold", 25)
+    f_subject = brand.font("regular", 24)
+    f_time = brand.font("medium", 20)
+    row_h = (cy1 - header_bottom - 20) / len(inbox_rows)
+    ry = header_bottom + 10
+    for row in inbox_rows:
+        highlighted = row.get("highlight", False)
+        subject = row["subject"].format(suburb=suburb)
+        if highlighted:
+            canvas.rect(cx0 + 6, ry, cx1 - cx0 - 12, row_h - 6, fill=(*accent_color, 40))
+            canvas.rect(cx0 + 6, ry, 6, row_h - 6, fill=accent_color)
+
+        dot_c = accent_color if highlighted else (110, 108, 104)
+        canvas.ellipse(cx0 + 34, ry + row_h / 2 - 5, cx0 + 44, ry + row_h / 2 + 5, fill=dot_c)
+
+        sender_c = accent_color if highlighted else (235, 234, 230)
+        subject_c = brand.WHITE if highlighted else (135, 133, 129)
+        canvas.text(brand, cx0 + 60, ry + 8, row["sender"], "bold", 25, sender_c)
+        canvas.text(brand, cx0 + 60, ry + 8 + 30, subject, "regular", 24, subject_c)
+
+        tb = f_time.getbbox(row["time"])
+        tw = tb[2] - tb[0]
+        canvas.text(brand, cx1 - 30 - tw, ry + 12, row["time"], "medium", 20, (120, 118, 114))
+
+        ry += row_h
+
+    avatar_d = 96
+    avatar_y = cy1 + 40
+    canvas.embed_photo_circle(photo_path, margin, avatar_y, avatar_d, focus=(0.47, 0.42))
+    canvas.ellipse(margin, avatar_y, margin + avatar_d, avatar_y + avatar_d, outline=accent_color, outline_width=4)
+
+    canvas.text(brand, margin + avatar_d + 24, avatar_y + 10, name_text, "bold", 30, brand.WHITE)
+    canvas.text(brand, margin + avatar_d + 24, avatar_y + 48, role_text, "regular", 24, (160, 158, 154))
+
+    logo_w, logo_h = brand.logo_dimensions(190)
+    canvas.embed_logo(brand, W - margin - logo_w, avatar_y + (avatar_d - logo_h) // 2, logo_width=logo_w)
+
+    canvas.save(out_path)
+    return out_path
+
+
+register_svg("inbox-hook-post", inbox_hook_post_svg)

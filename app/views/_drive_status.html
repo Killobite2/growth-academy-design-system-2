@@ -1,0 +1,13 @@
+{% if connected %}
+  <div class="drive-status connected">
+    <span>Google Drive connected{% if account_email %} as {{ account_email }}{% endif %}</span>
+    <form method="post" action="{{ url_for('drive.disconnect') }}">
+      <button type="submit" class="link-button">Disconnect</button>
+    </form>
+  </div>
+{% else %}
+  <div class="drive-status">
+    <p class="hint">Connect your Google Drive account to sync this client's creative files.</p>
+    <a class="button" href="{{ url_for('drive.connect', next=slug) }}">Connect Google Drive</a>
+  </div>
+{% endif %}

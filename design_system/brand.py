@@ -14,6 +14,7 @@ set for that role — the typed name is kept as metadata only, shown in the
 brand setup UI, until a real file is uploaded.
 """
 
+import base64
 import json
 import os
 from PIL import Image, ImageDraw, ImageFont
@@ -126,12 +127,7 @@ class Brand:
 
     # -- fonts ------------------------------------------------------------
 
-    def font(self, role, size):
-        """role: 'anton' | 'bold' | 'medium' | 'italic' | 'regular'"""
-        cache_key = (role, size)
-        if cache_key in self._font_cache:
-            return self._font_cache[cache_key]
-
+    def _resolve_font_path(self, role):
         entry = self._font_manifest.get(role)
         font_path = None
         if entry and entry.get("file"):
@@ -142,10 +138,30 @@ class Brand:
         if font_path is None:
             fallback_role = (entry or {}).get("fallback_role", role)
             font_path = os.path.join(DEFAULT_FONTS_DIR, DEFAULT_FONT_FILES.get(fallback_role, DEFAULT_FONT_FILES[role]))
+        return font_path
 
+    def font(self, role, size):
+        """role: 'anton' | 'bold' | 'medium' | 'italic' | 'regular'"""
+        cache_key = (role, size)
+        if cache_key in self._font_cache:
+            return self._font_cache[cache_key]
+
+        font_path = self._resolve_font_path(role)
         font_obj = ImageFont.truetype(font_path, size)
         self._font_cache[cache_key] = font_obj
         return font_obj
+
+    def font_face_css(self, role):
+        """Returns (family_name, css_font_face_string) for embedding this role's
+        actual font file into an SVG export via a base64 data-URI @font-face --
+        keeps SVG text as real editable <text> nodes instead of outlined paths."""
+        font_path = self._resolve_font_path(role)
+        family = f"{self.slug}-{role}"
+        with open(font_path, "rb") as f:
+            data = f.read()
+        b64 = base64.b64encode(data).decode("ascii")
+        css = f"@font-face{{font-family:'{family}';src:url(data:font/ttf;base64,{b64}) format('truetype');}}"
+        return family, css
 
     # -- logo ---------------------------------------------------------------
 
