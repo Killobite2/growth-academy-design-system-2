@@ -14,6 +14,7 @@ from . import myth_bust_poster  # noqa: F401
 from . import podcast_thumbnail  # noqa: F401
 from . import quote_card  # noqa: F401
 from . import inbox_hook_post  # noqa: F401
+from . import brand_summary  # noqa: F401
 
 from .registry import all_templates, get, template, Param, TemplateSpec
 

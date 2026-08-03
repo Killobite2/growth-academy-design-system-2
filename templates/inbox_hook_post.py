@@ -50,7 +50,7 @@ def _hex_to_rgb(hex_str):
     params=[
         Param("photo_path", "photo", "Avatar photo"),
         Param("hook_lines", "json", "Hook lines",
-              help='List of run-lists: [[["WHY ", "white"], ["80%", "accent"]], [["OTHERS IGNORE", "white"]]]'),
+              help='List of run-lists: [[["WHY ", "white"], ["80%%", "accent"]], [["OTHERS IGNORE", "white"]]]'),
         Param("subhead_lines", "lines", "Subhead lines"),
         Param("accent_color", "color", "Accent color", default="#FF5A5A"),
         Param("kicker_text", "text", "Kicker", required=False, default="COLD OUTREACH, FIXED"),

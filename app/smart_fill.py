@@ -9,6 +9,14 @@ new template needs zero changes here to support smart-fill.
 
 Never renders an image — callers get back form-ready string values to
 pre-fill the existing generate form for review before the user hits Generate.
+
+Provider split: the actual creative work (copy/idea generation in
+suggest_copy/suggest_template_and_copy/suggest_ideas) and the two functions
+needing native PDF/image understanding (extract_brand_info, summarize_sample)
+stay on Anthropic. summarize_website_findings is pure text classification
+(mapping scraped hex codes/font names onto existing brand roles) with no
+creative judgment involved, so it runs on Groq's free tier instead — see
+_create_groq_message.
 """
 
 import base64
@@ -18,12 +26,14 @@ import os
 
 import anthropic
 import docx
+import groq
 
 import templates as t
 from app import storage
 from design_system.brand import DEFAULT_TOKENS, FONT_ROLES
 
 MODEL = os.environ.get("ANTHROPIC_SMART_FILL_MODEL", "claude-opus-4-8")
+GROQ_MODEL = os.environ.get("GROQ_SMART_FILL_MODEL", "llama-3.3-70b-versatile")
 HISTORY_EXAMPLES_LIMIT = 5
 AI_FILLABLE_KINDS = {"text", "textarea", "lines", "json"}
 GUIDELINES_PDF_MAX_BYTES = 15 * 1024 * 1024  # keep base64 payload well under Anthropic's 32MB request cap
@@ -180,6 +190,37 @@ def _create_message(**kwargs):
         raise SmartFillError("Couldn't reach the Anthropic API — check your network connection.")
     except anthropic.APIStatusError as e:
         raise SmartFillError(f"Smart-fill request failed: {e.message}")
+
+
+def _create_groq_message(system, tool, user_content):
+    """Groq call + error mapping for summarize_website_findings -- OpenAI-style
+    chat completions (system/user messages, tools wrapped in {"type": "function"},
+    arguments returned as a JSON string) rather than Anthropic's shape."""
+    try:
+        client = groq.Groq()
+        response = client.chat.completions.create(
+            model=GROQ_MODEL,
+            max_tokens=1024,
+            messages=[
+                {"role": "system", "content": system},
+                {"role": "user", "content": user_content},
+            ],
+            tools=[{"type": "function", "function": tool}],
+            tool_choice={"type": "function", "function": {"name": tool["name"]}},
+        )
+    except groq.AuthenticationError:
+        raise SmartFillError("Smart-fill isn't configured: missing or invalid GROQ_API_KEY.")
+    except groq.RateLimitError:
+        raise SmartFillError("Smart-fill is rate-limited right now — try again shortly.")
+    except groq.APIConnectionError:
+        raise SmartFillError("Couldn't reach the Groq API — check your network connection.")
+    except groq.APIStatusError as e:
+        raise SmartFillError(f"Smart-fill request failed: {e.message}")
+
+    tool_calls = response.choices[0].message.tool_calls
+    if not tool_calls:
+        return None
+    return json.loads(tool_calls[0].function.arguments)
 
 
 def suggest_copy(slug, spec, brief):
@@ -511,9 +552,14 @@ def summarize_website_findings(slug, *, candidate_colors, candidate_fonts, page_
     short tone/style summary from visible page text. Returns
     {"colors": [...], "fonts": [...], "style_notes": str}. Raises SmartFillError
     on API failure — callers (website_scan.py) should degrade gracefully rather
-    than fail the whole scan just because the AI role-mapping step failed."""
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        raise SmartFillError("Smart-fill isn't configured: missing or invalid ANTHROPIC_API_KEY.")
+    than fail the whole scan just because the AI role-mapping step failed.
+
+    Runs on Groq (free tier) rather than Anthropic -- this is plain text
+    classification (map a hex code / font name onto an existing role), not
+    creative work, so it doesn't need the model tier the rest of this module
+    reserves for actual copy/idea generation."""
+    if not os.environ.get("GROQ_API_KEY"):
+        raise SmartFillError("Smart-fill isn't configured: missing or invalid GROQ_API_KEY.")
 
     color_roles = ", ".join(COLOR_FIELDS)
     font_roles = ", ".join(FONT_ROLES)
@@ -529,7 +575,7 @@ based on the page text. Call the summarize_findings tool with your results."""
     tool = {
         "name": "summarize_findings",
         "description": "Return role-mapped colors/fonts and a tone summary.",
-        "input_schema": {
+        "parameters": {
             "type": "object",
             "properties": {
                 "colors": {
@@ -565,19 +611,13 @@ based on the page text. Call the summarize_findings tool with your results."""
         f"Candidate fonts: {json.dumps(candidate_fonts)}\n"
         f"Page text sample: {page_text[:2000]}"
     )
-    response = _create_message(
-        system=system,
-        tools=[tool],
-        tool_choice={"type": "tool", "name": "summarize_findings"},
-        messages=[{"role": "user", "content": user_content}],
-    )
-    tool_use = next((b for b in response.content if b.type == "tool_use"), None)
-    if tool_use is None:
+    args = _create_groq_message(system, tool, user_content)
+    if args is None:
         return {"colors": [], "fonts": [], "style_notes": ""}
     return {
-        "colors": tool_use.input.get("colors") or [],
-        "fonts": tool_use.input.get("fonts") or [],
-        "style_notes": (tool_use.input.get("style_notes") or "").strip(),
+        "colors": args.get("colors") or [],
+        "fonts": args.get("fonts") or [],
+        "style_notes": (args.get("style_notes") or "").strip(),
     }
 
 

@@ -65,6 +65,7 @@ class Brand:
         self.logo_dir = os.path.join(self.assets_dir, "logo")
 
         tokens = self._load_tokens()
+        self._raw_tokens = tokens
         self.CORAL = _hex_to_rgb(tokens.get("coral", DEFAULT_TOKENS["coral"]))
         self.CORAL_BRIGHT = _hex_to_rgb(tokens.get("coral_bright", DEFAULT_TOKENS["coral_bright"]))
         self.OLIVE = _hex_to_rgb(tokens.get("olive", DEFAULT_TOKENS["olive"]))
@@ -150,6 +151,44 @@ class Brand:
         font_obj = ImageFont.truetype(font_path, size)
         self._font_cache[cache_key] = font_obj
         return font_obj
+
+    def color_tokens(self):
+        """Named hex color tokens (skips raw rgb-tuple entries like scrim_dark/plate_light) --
+        used by the brand-summary template to render a swatch per named color."""
+        return {k: v for k, v in self._raw_tokens.items() if isinstance(v, str)}
+
+    def guidelines_text(self):
+        """Raw contents of guidelines.md (free-text logo/type/color/photography rules), or ''."""
+        return self._read_client_text("guidelines.md")
+
+    def learnings_text(self):
+        """Raw contents of LEARNINGS.md (accumulated notes from samples/ideas), or ''."""
+        return self._read_client_text("LEARNINGS.md")
+
+    def sample_notes(self):
+        """[(filename, note), ...] for every uploaded sample that has a note, oldest first."""
+        path = os.path.join(self.assets_dir, "samples", "manifest.json")
+        if not os.path.isfile(path):
+            return []
+        with open(path, encoding="utf-8") as f:
+            manifest = json.load(f)
+        return [(entry["file"], entry["note"]) for entry in manifest if entry.get("note")]
+
+    def _read_client_text(self, filename):
+        path = os.path.join(self.dir, filename)
+        if not os.path.isfile(path):
+            return ""
+        with open(path, encoding="utf-8") as f:
+            return f.read().strip()
+
+    def font_display_name(self, role):
+        """Human-readable font name for a role: the typed name (no-file case),
+        else the uploaded file's name, else the bundled default's name."""
+        entry = self._font_manifest.get(role)
+        if entry and entry.get("name"):
+            return entry["name"]
+        filename = (entry or {}).get("file") or DEFAULT_FONT_FILES[role]
+        return os.path.splitext(filename)[0]
 
     def font_face_css(self, role):
         """Returns (family_name, css_font_face_string) for embedding this role's

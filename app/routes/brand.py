@@ -1,5 +1,6 @@
 import io
 import os
+import re
 import time
 import zipfile
 
@@ -18,6 +19,11 @@ RECENT_OUTPUTS_IN_BUNDLE = 2
 bp = Blueprint("brand", __name__)
 
 COLOR_FIELDS = ["coral", "coral_bright", "olive", "black", "cream", "white"]
+HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _slugify_color_name(raw):
+    return re.sub(r"[^a-z0-9]+", "_", raw.strip().lower()).strip("_")
 
 
 def _require_client(slug):
@@ -41,6 +47,9 @@ def _build_brand_export_markdown(slug):
     lines += ["## Colors"]
     for field in COLOR_FIELDS:
         lines.append(f"- {field}: {colors.get(field, DEFAULT_TOKENS.get(field, '#000000'))}")
+    for field, hex_value in colors.items():
+        if field not in COLOR_FIELDS:
+            lines.append(f"- {field}: {hex_value}")
     lines.append("")
 
     lines += ["## Fonts"]
@@ -179,8 +188,27 @@ def edit_brand(slug):
         action = request.form.get("action")
 
         if action == "colors":
+            existing = storage.load_json(storage.colors_path(slug), dict(DEFAULT_TOKENS))
             colors = {field: request.form.get(field, DEFAULT_TOKENS.get(field, "#000000")) for field in COLOR_FIELDS}
+            for field, current in existing.items():
+                if field not in COLOR_FIELDS:
+                    colors[field] = request.form.get(field, current)
             storage.save_json(storage.colors_path(slug), colors)
+
+        elif action == "add_color":
+            name = _slugify_color_name(request.form.get("name", ""))
+            hex_value = request.form.get("hex", "").strip()
+            if name and name not in COLOR_FIELDS and HEX_COLOR_RE.match(hex_value):
+                colors = storage.load_json(storage.colors_path(slug), dict(DEFAULT_TOKENS))
+                colors[name] = hex_value.upper()
+                storage.save_json(storage.colors_path(slug), colors)
+
+        elif action == "remove_color":
+            name = request.form.get("name", "")
+            if name and name not in COLOR_FIELDS:
+                colors = storage.load_json(storage.colors_path(slug), dict(DEFAULT_TOKENS))
+                colors.pop(name, None)
+                storage.save_json(storage.colors_path(slug), colors)
 
         elif action == "guidelines":
             storage.write_text(storage.guidelines_path(slug), request.form.get("guidelines", ""))
@@ -249,11 +277,14 @@ def edit_brand(slug):
 def _brand_page_context(slug, pdf_error=None, guidelines_draft=None, concept_results=None, website_error=None):
     saved_colors = storage.load_json(storage.colors_path(slug), dict(DEFAULT_TOKENS))
     colors = {field: saved_colors.get(field, DEFAULT_TOKENS.get(field, "#000000")) for field in COLOR_FIELDS}
+    custom_colors = {k: v for k, v in saved_colors.items() if k not in COLOR_FIELDS}
+    colors.update(custom_colors)
     cache = onboarding.load_cache(slug)
     color_suggestions, font_suggestions, color_conflicts, font_conflicts = onboarding.build_suggestions(cache)
     return dict(
         slug=slug,
         colors=colors,
+        custom_color_names=list(custom_colors.keys()),
         guidelines=storage.read_text(storage.guidelines_path(slug)),
         learnings=storage.read_text(storage.learnings_path(slug)),
         logos=storage.list_logos(slug),

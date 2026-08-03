@@ -15,17 +15,27 @@ def _require_client(slug):
         abort(404)
 
 
+def _existing_samples(slug, entries):
+    """Drops manifest entries whose file isn't actually on disk -- sample
+    binaries are gitignored by design, so a fresh checkout with a committed
+    manifest.json would otherwise show permanent broken-image cards."""
+    samples_dir = storage.samples_dir(slug)
+    return [e for e in entries if os.path.isfile(os.path.join(samples_dir, e["file"]))]
+
+
 @bp.route("/clients/<slug>/samples", methods=["GET"])
 def view_samples(slug):
     _require_client(slug)
     drafts = storage.load_sample_learning_drafts(slug)
     cache = onboarding.load_cache(slug)
     token_suggestion_files = {e["sample_file"] for e in cache.get("samples_extracted") or []}
+    inspiration = _existing_samples(slug, storage.list_samples(slug, kind="inspiration"))
+    past_creative = _existing_samples(slug, storage.list_samples(slug, kind="past_creative"))
     return render_template(
         "samples.html",
         slug=slug,
-        inspiration_samples=list(reversed(storage.list_samples(slug, kind="inspiration"))),
-        past_creative_samples=list(reversed(storage.list_samples(slug, kind="past_creative"))),
+        inspiration_samples=list(reversed(inspiration)),
+        past_creative_samples=list(reversed(past_creative)),
         drafts=drafts,
         token_suggestion_files=token_suggestion_files,
     )

@@ -136,6 +136,25 @@
       </div>
       <button type="submit">Save colors</button>
     </form>
+
+    {% if custom_color_names %}
+      <div class="custom-color-remove-list">
+        {% for name in custom_color_names %}
+          <form method="post" class="form-inline">
+            <input type="hidden" name="action" value="remove_color">
+            <input type="hidden" name="name" value="{{ name }}">
+            <button type="submit" class="chip">Remove {{ name }}</button>
+          </form>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" class="form-inline">
+      <input type="hidden" name="action" value="add_color">
+      <input type="text" name="name" placeholder="New color name (e.g. accent)" required>
+      <input type="color" name="hex" value="#888888">
+      <button type="submit">Add color</button>
+    </form>
   </section>
 
   <section class="card">
@@ -266,5 +285,8 @@
     </table>
   </section>
 
+  <script id="brand-suggestions-data" type="application/json">
+    {{ {"colors": color_suggestions, "fonts": font_suggestions} | tojson }}
+  </script>
   <script src="{{ url_for('static', filename='js/brand-onboarding.js') }}"></script>
 {% endblock %}
